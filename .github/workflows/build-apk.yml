@@ -17,9 +17,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Create minimal Android WebView project
         run: |
           mkdir -p app/src/main/java/com/farmlog/app app/src/main/res/layout app/src/main/res/values
