@@ -1,0 +1,121 @@
+name: Build Farm Ledger WebView APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Create minimal Android WebView project
+        run: |
+          mkdir -p app/src/main/java/com/farmlog/app app/src/main/res/layout app/src/main/res/values
+          cat << 'XML' > settings.gradle
+          rootProject.name = "FarmLedger"
+          include ':app'
+          XML
+
+          cat << 'GRADLE' > build.gradle
+          buildscript {
+            repositories { google(); mavenCentral() }
+            dependencies { classpath 'com.android.tools.build:gradle:8.2.2' }
+          }
+          allprojects {
+            repositories { google(); mavenCentral() }
+          }
+          GRADLE
+
+          cat << 'GRADLE' > app/build.gradle
+          plugins { id 'com.android.application' }
+          android {
+            namespace "com.farmlog.app"
+            compileSdk 34
+            defaultConfig {
+              applicationId "com.farmlog.app"
+              minSdk 23
+              targetSdk 34
+              versionCode 1
+              versionName "1.0"
+            }
+            buildTypes {
+              release { minifyEnabled false }
+              debug { }
+            }
+          }
+          dependencies {
+            implementation 'androidx.appcompat:appcompat:1.6.1'
+            implementation 'androidx.webkit:webkit:1.10.0'
+          }
+          GRADLE
+
+          cat << 'XML' > app/src/main/AndroidManifest.xml
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET" />
+            <application
+              android:label="Farm Ledger"
+              android:usesCleartextTraffic="true"
+              android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          XML
+
+          cat << 'XML' > app/src/main/res/layout/activity_main.xml
+          <WebView xmlns:android="http://schemas.android.com/apk/res/android"
+            android:id="@+id/webview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+          XML
+
+          cat << 'JAVA' > app/src/main/java/com/farmlog/app/MainActivity.java
+          package com.farmlog.app;
+
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import androidx.appcompat.app.AppCompatActivity;
+
+          public class MainActivity extends AppCompatActivity {
+            @Override
+            protected void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              setContentView(R.layout.activity_main);
+              WebView wv = findViewById(R.id.webview);
+              WebSettings s = wv.getSettings();
+              s.setJavaScriptEnabled(true);
+              s.setDomStorageEnabled(true);
+              wv.setWebViewClient(new WebViewClient());
+              wv.loadUrl("http://127.0.0.1:8080");
+            }
+          }
+          JAVA
+
+          gradle wrapper --gradle-version 8.5 --distribution-type bin
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FarmLedger-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
