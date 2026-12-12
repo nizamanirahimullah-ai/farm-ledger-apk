@@ -109,8 +109,8 @@ jobs:
           gradle wrapper --gradle-version 8.5 --distribution-type bin
 
       - name: Build Debug APK
-        run: printf "android.useAndroidX=true\n" > gradle.properties
-        ./gradlew assembleDebug
+        echo "android.useAndroidX=true" >> gradle.properties
+        run: ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
